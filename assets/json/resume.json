@@ -27,11 +27,16 @@
   ],
   "work": [
     {
+      "name": "California Council on Science and Technology (CCST)",
+      "position": "Science and Technology Fellow",
+      "url": "https://ccst.us/",
+      "startDate": "2026-11-01"
+    },
+    {
       "name": "Okareo",
       "position": "Machine Learning Engineer",
       "url": "https://okareo.com",
       "startDate": "2024-06-01",
-      "endDate": "2024-09-01",
       "summary": "Worked on synthetic data generation and model evaluation for Large Language Models (LLMs)"
     },
     {
@@ -47,6 +52,7 @@
       "position": "UC Davis",
       "url": "https://cs.ucdavis.edu/",
       "startDate": "2021-06-01",
+      "endDate": "2023-06-01",
       "summary": "Taught Algorithm Design & Analysis"
     },
     {

@@ -1,5 +1,3 @@
-# docker compose -f docker-compose-slim.yml up
-
 # this file uses prebuilt image in dockerhub
 services:
   jekyll:
