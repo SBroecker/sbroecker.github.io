@@ -1,0 +1,35 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout>
+    <main>
+        <img class="portrait" src="/CCST-headshot.jpg" alt="A portrait of Stefan outside of the California state capitol building." />
+        <h1>Stefan Broecker</h1>
+        <p>Welcome! This is Stefan Broecker's website.</p>
+
+        <section>
+            <h2>About me</h2>
+            <p>My name is Stefan Broecker. There's a picture of me somewhere up there ☝️.</p>
+        </section>
+    </main>
+</Layout>
+
+<style>
+    main {
+        max-width: 640px;
+        margin: 4rem auto;
+        padding: 0 1.5rem;
+        font-family: system-ui, sans-serif;
+        line-height: 1.6;
+        text-align: center;
+    }
+
+    .portrait {
+        width: 160px;
+        height: 160px;
+        /* Circular image */
+        border-radius: 50%;
+        object-fit: cover;
+    }
+</style>

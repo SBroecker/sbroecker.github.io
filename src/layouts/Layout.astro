@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width" />
+        <link rel="icon" type="image/svg+xml" href="/floppy-disk-noto.svg" />
+        <meta name="generator" content={Astro.generator} />
+        <title>Stefan Broecker</title>
+    </head>
+
+    <body data-background="custom">
+        <script is:inline>
+            try {
+                if (localStorage.getItem("background") === "plain") {
+                    document.body.dataset.background = "plain";
+                }
+            } catch {}
+        </script>
+
+        <canvas id="galaxy-canvas" aria-hidden="true"></canvas>
+        <canvas id="wake-canvas" aria-hidden="true"></canvas>
+
+        <div class="page-content">
+            <nav class="page-nav" aria-label="Main navigation">
+                <a href="/">Home</a>
+                <a href="/about/">About</a>
+                <a href="/blogs/">Blogs</a>
+            </nav>
+
+            <nav class="social-links" aria-label="Social links">
+                <a
+                    href="https://www.linkedin.com/in/stefan-broecker/"
+                    aria-label="LinkedIn"
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    <img src="/LinkedIn_icon.svg" alt="" />
+                </a>
+                <a
+                    href="https://github.com/SBroecker"
+                    aria-label="GitHub"
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    <img src="/github.svg" alt="" />
+                </a>
+            </nav>
+
+            <main>
+                <slot />
+            </main>
+
+            <button id="background-toggle" class="background-toggle" type="button" aria-pressed="true">
+                Put an end to the madness
+            </button>
+        </div>
+    </body>
+</html>
+
+<style>
+    html,
+    body {
+        margin: 0;
+        width: 100%;
+        min-height: 100%;
+    }
+
+    body {
+        min-height: 100vh;
+        background: #f4f1e8;
+        color: #222;
+    }
+
+    :global(body[data-background="custom"]) {
+        background: #0b0820;
+        color: #f4f1e8;
+    }
+
+    #galaxy-canvas,
+    #wake-canvas {
+        position: fixed;
+        inset: 0;
+        z-index: 0;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+
+    :global(body[data-background="plain"]) #galaxy-canvas,
+    :global(body[data-background="plain"]) #wake-canvas {
+        display: none;
+    }
+
+    .page-content {
+        position: relative;
+        z-index: 1;
+        min-height: 100vh;
+    }
+
+    .page-nav {
+        position: fixed;
+        top: 1rem;
+        right: 1.5rem;
+        z-index: 10;
+        display: flex;
+        gap: 0.5rem;
+        font-family: system-ui, sans-serif;
+    }
+
+    .page-nav a {
+        padding: 0.5rem 0.75rem;
+        border: 1px solid #ccc;
+        border-radius: 0.5rem;
+        background: white;
+        color: #222;
+        text-decoration: none;
+    }
+
+    .social-links {
+        position: fixed;
+        right: 1.5rem;
+        bottom: 1.5rem;
+        z-index: 10;
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .social-links a {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background: white;
+    }
+
+    .social-links img {
+        width: 24px;
+        height: 24px;
+    }
+
+    .background-toggle {
+        position: fixed;
+        bottom: 1.5rem;
+        left: 1.5rem;
+        z-index: 10;
+        padding: 0.65rem 0.85rem;
+        border: 1px solid #aaa;
+        border-radius: 0.5rem;
+        background: white;
+        color: #222;
+        font: inherit;
+        font-family: system-ui, sans-serif;
+        font-size: x-small;
+        cursor: pointer;
+    }
+
+    .page-nav a:hover,
+    .background-toggle:hover {
+        background: #eee;
+    }
+
+    .background-toggle:focus-visible {
+        outline: 3px solid #9b8cff;
+        outline-offset: 3px;
+    }
+</style>
+
+<script>
+    type Particle = {
+        x: number;
+        y: number;
+        vx: number;
+        vy: number;
+        life: number;
+        decay: number;
+        size: number;
+        hue: number;
+    };
+
+    const sky = document.querySelector<HTMLCanvasElement>("#galaxy-canvas")!;
+    const skyContext = sky.getContext("2d")!;
+    const canvas = document.querySelector<HTMLCanvasElement>("#wake-canvas")!;
+    const context = canvas.getContext("2d")!;
+    const toggle = document.querySelector<HTMLButtonElement>("#background-toggle")!;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+    // Things to play with
+    const SPARKS_PER_BURST = 16;
+    const BURST_INTERVAL = 40; // milliseconds
+    const GRAVITY = 0.12;
+    const DRAG = 0.94;
+    const MAX_PARTICLES = 700;
+    const HUES = [35, 45, 52, 183, 285]; // amber, gold, yellow, cyan, violet
+
+    const particles: Particle[] = [];
+    let lastPointer: { x: number; y: number } | null = null;
+    let lastBurstAt = 0;
+    let animationFrame = 0;
+    let previousTime = 0;
+
+    const sparksAllowed = () =>
+        !reducedMotion.matches && document.body.dataset.background === "custom";
+
+    type Star = { x: number; y: number; z: number; size: number; alpha: number };
+
+    const STAR_SPEED = 0.0005; // higher = faster travel
+    const STAR_TAIL = 0.001; // higher = longer streaks
+    const nebula = document.createElement("canvas");
+    const nebulaContext = nebula.getContext("2d")!;
+    // Picked once per page load, so resizing doesn't reshuffle the clouds
+    const galaxySeed = Math.floor(Math.random() * 2147483646) + 1;
+    let stars: Star[] = [];
+
+    function seeded(seed: number) {
+        return () => {
+            seed = (seed * 16807) % 2147483647;
+            return seed / 2147483647;
+        };
+    }
+
+    // z is depth: 1 is far away, near 0 is right in front of you
+    function makeStar(z: number, random: () => number = Math.random): Star {
+        return {
+            // Scaled by z so the starting stars cover the screen evenly
+            x: (random() - 0.5) * window.innerWidth * z,
+            y: (random() - 0.5) * window.innerHeight * z,
+            z,
+            size: random() < 0.04 ? 2.8 : 0.8 + random(),
+            alpha: 0.3 + random() * 0.7,
+        };
+    }
+
+    function buildGalaxy() {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        const random = seeded(galaxySeed);
+
+        // Paint the clouds once, off screen
+        nebula.width = width;
+        nebula.height = height;
+        nebulaContext.fillStyle = "#0b0820";
+        nebulaContext.fillRect(0, 0, width, height);
+
+        const colors = ["#6d3fd94d", "#d9468f3d", "#1fa8c93d", "#f0a05026"];
+        for (let i = 0; i < 45; i++) {
+            const t = random();
+            const x = t * width;
+            const y = (1 - t) * height + (random() - 0.5) * height * 0.5;
+            const r = (0.08 + random() * 0.18) * Math.max(width, height);
+            const gradient = nebulaContext.createRadialGradient(x, y, 0, x, y, r);
+            gradient.addColorStop(0, colors[i % colors.length]!);
+            gradient.addColorStop(1, "transparent");
+            nebulaContext.fillStyle = gradient;
+            nebulaContext.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+
+        stars = Array.from({ length: Math.round((width * height) / 1500) }, () =>
+            makeStar(0.1 + random() * 0.9, random),
+        );
+    }
+
+    function drawSky(step: number, time: number) {
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        const cx = width / 2;
+        const cy = height / 2;
+
+        // Never below 1, so the edges stay covered
+        const zoom = 1.08 - 0.08 * Math.cos(time / 15000);
+        skyContext.globalAlpha = 1;
+        skyContext.drawImage(
+            nebula,
+            cx - (width * zoom) / 2,
+            cy - (height * zoom) / 2,
+            width * zoom,
+            height * zoom,
+        );
+
+        skyContext.strokeStyle = "#fff5e6";
+        skyContext.lineCap = "round";
+
+        for (let i = 0; i < stars.length; i++) {
+            let s = stars[i]!;
+            s.z -= STAR_SPEED * step;
+
+            // Send stars that have flown past back into the distance
+            if (
+                s.z <= 0.05 ||
+                Math.abs(s.x / s.z) > cx ||
+                Math.abs(s.y / s.z) > cy
+            ) {
+                s = stars[i] = makeStar(1);
+            }
+
+            const tail = s.z + STAR_TAIL;
+            skyContext.globalAlpha = s.alpha * Math.min(1, (1 - s.z) * 3 + 0.1);
+            skyContext.lineWidth = s.size * (1.4 - s.z);
+            skyContext.beginPath();
+            skyContext.moveTo(cx + s.x / tail, cy + s.y / tail);
+            skyContext.lineTo(cx + s.x / s.z, cy + s.y / s.z);
+            skyContext.stroke();
+        }
+
+        skyContext.globalAlpha = 1;
+    }
+
+    function resize() {
+        const ratio = window.devicePixelRatio || 1;
+        for (const [element, ctx] of [
+            [sky, skyContext],
+            [canvas, context],
+        ] as const) {
+            element.width = Math.round(window.innerWidth * ratio);
+            element.height = Math.round(window.innerHeight * ratio);
+            ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        }
+        buildGalaxy();
+        drawSky(0, 0); // still frame for reduced motion
+    }
+
+    function addSpark(x: number, y: number, minSpeed: number, maxSpeed: number) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = minSpeed + Math.random() * (maxSpeed - minSpeed);
+
+        particles.push({
+            x,
+            y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            life: 1,
+            decay: 0.02 + Math.random() * 0.03,
+            size: 0.8 + Math.random() * 1.6,
+            hue: HUES[Math.floor(Math.random() * HUES.length)]!,
+        });
+
+        if (particles.length > MAX_PARTICLES) particles.shift();
+    }
+
+    function animate(time: number) {
+        // Keeps the speed the same on 60Hz and 120Hz screens
+        const step = Math.max(0, Math.min((time - previousTime) / 16.67, 3));
+        previousTime = time;
+        drawSky(step, time);
+
+        context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+        context.globalCompositeOperation = "lighter";
+        context.lineCap = "round";
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+            const p = particles[i]!;
+
+            p.vx *= DRAG ** step;
+            p.vy = p.vy * DRAG ** step + GRAVITY * step;
+            p.x += p.vx * step;
+            p.y += p.vy * step;
+            p.life -= p.decay * step;
+
+            if (p.life <= 0) {
+                particles.splice(i, 1);
+                continue;
+            }
+
+            const flicker = 0.6 + Math.random() * 0.4;
+
+            // Colored streak
+            context.strokeStyle = `hsla(${p.hue}, 100%, 65%, ${p.life * flicker})`;
+            context.lineWidth = p.size;
+            context.beginPath();
+            context.moveTo(p.x - p.vx * 2.5, p.y - p.vy * 2.5);
+            context.lineTo(p.x, p.y);
+            context.stroke();
+
+            // White-hot tip
+            context.fillStyle = `rgba(255, 255, 255, ${p.life * flicker})`;
+            context.beginPath();
+            context.arc(p.x, p.y, p.size * 0.7, 0, Math.PI * 2);
+            context.fill();
+        }
+
+        animationFrame = requestAnimationFrame(animate);
+    }
+
+    function setCustomBackground(enabled: boolean) {
+        document.body.dataset.background = enabled ? "custom" : "plain";
+        toggle.textContent = enabled ? "Put an end to the madness" : "I miss the madness";
+        toggle.setAttribute("aria-pressed", String(enabled));
+
+        cancelAnimationFrame(animationFrame);
+        animationFrame = 0;
+        particles.length = 0;
+        lastPointer = null;
+        context.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+        if (sparksAllowed()) {
+            previousTime = performance.now();
+            animationFrame = requestAnimationFrame(animate);
+        }
+    }
+
+    window.addEventListener(
+        "pointermove",
+        (event) => {
+            if (!sparksAllowed()) return;
+
+            const x = event.clientX;
+            const y = event.clientY;
+
+            if (lastPointer) {
+                const dx = x - lastPointer.x;
+                const dy = y - lastPointer.y;
+                const distance = Math.hypot(dx, dy);
+                const count = Math.min(15, Math.ceil(distance / 6));
+
+                // Fill in the path between pointer events
+                for (let i = 1; i <= count; i++) {
+                    const t = i / count;
+                    addSpark(lastPointer.x + dx * t, lastPointer.y + dy * t, 0.3, 2);
+                }
+
+                const now = performance.now();
+                if (distance > 3 && now - lastBurstAt >= BURST_INTERVAL) {
+                    for (let i = 0; i < SPARKS_PER_BURST; i++) addSpark(x, y, 3, 10);
+                    lastBurstAt = now;
+                }
+            }
+
+            lastPointer = { x, y };
+        },
+        { passive: true },
+    );
+
+    window.addEventListener("pointerdown", (event) => {
+        if (!sparksAllowed()) return;
+        for (let i = 0; i < 60; i++) addSpark(event.clientX, event.clientY, 3, 14);
+    });
+
+    // Don't draw a line from where the cursor left to where it returns
+    const lift = () => (lastPointer = null);
+    document.documentElement.addEventListener("pointerleave", lift);
+    window.addEventListener("pointerup", lift);
+    window.addEventListener("pointercancel", lift);
+
+    toggle.addEventListener("click", () => {
+        const enabled = document.body.dataset.background !== "custom";
+        setCustomBackground(enabled);
+        try {
+            localStorage.setItem("background", enabled ? "custom" : "plain");
+        } catch {}
+    });
+
+    window.addEventListener("pageshow", (event) => {
+        if (!event.persisted) return;
+        try {
+            setCustomBackground(localStorage.getItem("background") !== "plain");
+        } catch {}
+    });
+
+    window.addEventListener("resize", resize);
+    resize();
+    setCustomBackground(document.body.dataset.background !== "plain");
+</script>
