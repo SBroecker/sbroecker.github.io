@@ -1,10 +1,17 @@
 ---
 import Layout from '../layouts/Layout.astro';
+import { Image } from 'astro:assets';
+import headshot from '../assets/CCST-headshot.jpg';
 ---
 
 <Layout>
     <main>
-        <img class="portrait" src="/CCST-headshot.jpg" alt="A portrait of Stefan outside of the California state capitol building." />
+        <Image
+            class="portrait"
+            src={headshot}
+            alt="A portrait of Stefan outside of the California state capitol building."
+            loading="eager"
+        />
         <h1>Stefan Broecker</h1>
         <p>Welcome! This is Stefan Broecker's website.</p>
 

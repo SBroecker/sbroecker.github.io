@@ -3,7 +3,7 @@
     <head>
         <meta charset="utf-8" />
         <meta name="viewport" content="width=device-width" />
-        <link rel="icon" type="image/svg+xml" href="/floppy-disk-noto.svg" />
+        <link rel="icon" type="image/svg+xml" href="src/assets/floppy-disk-noto.svg" />
         <meta name="generator" content={Astro.generator} />
         <title>Stefan Broecker</title>
     </head>
@@ -34,7 +34,7 @@
                     target="_blank"
                     rel="noreferrer"
                 >
-                    <img src="/LinkedIn_icon.svg" alt="" />
+                    <img src="src/assets/LinkedIn_icon.svg" alt="" />
                 </a>
                 <a
                     href="https://github.com/SBroecker"
@@ -42,7 +42,7 @@
                     target="_blank"
                     rel="noreferrer"
                 >
-                    <img src="/github.svg" alt="" />
+                    <img src="src/assets/github.svg" alt="" />
                 </a>
             </nav>
 
@@ -204,8 +204,10 @@
 
     type Star = { x: number; y: number; z: number; size: number; alpha: number };
 
-    const STAR_SPEED = 0.0005; // higher = faster travel
-    const STAR_TAIL = 0.001; // higher = longer streaks
+    const STAR_SPEED = { desktop: 0.0005, mobile: 0.01 }; // higher = faster travel
+    const STAR_TAIL = { desktop: 0.001, mobile: 0.01 }; // higher = longer streaks
+    // Go faster if on mobile
+    const mobileViewport = window.matchMedia("(max-width: 768px)");
     const nebula = document.createElement("canvas");
     const nebulaContext = nebula.getContext("2d")!;
     // Picked once per page load, so resizing doesn't reshuffle the clouds
@@ -265,6 +267,8 @@
         const height = window.innerHeight;
         const cx = width / 2;
         const cy = height / 2;
+        const starSpeed = mobileViewport.matches ? STAR_SPEED.mobile : STAR_SPEED.desktop;
+        const starTail = mobileViewport.matches ? STAR_TAIL.mobile : STAR_TAIL.desktop;
 
         // Never below 1, so the edges stay covered
         const zoom = 1.08 - 0.08 * Math.cos(time / 15000);
@@ -282,7 +286,7 @@
 
         for (let i = 0; i < stars.length; i++) {
             let s = stars[i]!;
-            s.z -= STAR_SPEED * step;
+            s.z -= starSpeed * step;
 
             // Send stars that have flown past back into the distance
             if (
@@ -293,7 +297,7 @@
                 s = stars[i] = makeStar(1);
             }
 
-            const tail = s.z + STAR_TAIL;
+            const tail = s.z + starTail;
             skyContext.globalAlpha = s.alpha * Math.min(1, (1 - s.z) * 3 + 0.1);
             skyContext.lineWidth = s.size * (1.4 - s.z);
             skyContext.beginPath();
